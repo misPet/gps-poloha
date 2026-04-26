@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>GPS Poloha</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --accent: #3b82f6;
+    --accent-glow: rgba(59, 130, 246, 0.25);
+    --text: #e2e4ea;
+    --text-dim: #7a7f8e;
+    --success: #22c55e;
+    --error: #ef4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    width: 100%;
+    max-width: 400px;
+    margin-bottom: 12px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+
+  .btn-primary:hover { filter: brightness(1.1); }
+
+  .btn-secondary {
+    background: var(--border);
+    color: var(--text);
+  }
+
+  .btn-secondary:hover { background: #353848; }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .coords-display {
+    text-align: center;
+    padding: 16px 0;
+  }
+
+  .coords-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .coords-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    word-break: break-all;
+  }
+
+  .coords-accuracy {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 14px 0;
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .actions-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .status {
+    text-align: center;
+    font-size: 0.8rem;
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-top: 8px;
+    max-width: 400px;
+    width: 100%;
+    animation: fadeIn 0.3s;
+  }
+
+  .status.ok { background: rgba(34,197,94,0.12); color: var(--success); }
+  .status.err { background: rgba(239,68,68,0.12); color: var(--error); }
+  .status.info { background: rgba(59,130,246,0.12); color: var(--accent); }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* API config panel */
+  .config-toggle {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    cursor: pointer;
+    text-align: center;
+    padding: 8px;
+    margin-top: 4px;
+  }
+
+  .config-panel {
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 0.3s;
+  }
+
+  .config-panel.open { max-height: 300px; }
+
+  .input-group {
+    margin-bottom: 10px;
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .input-group input, .input-group select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.85rem;
+    outline: none;
+  }
+
+  .input-group input:focus { border-color: var(--accent); }
+
+  .icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<h1>📍 GPS Poloha</h1>
+<p class="subtitle">Získaj súradnice jedným kliknutím</p>
+
+<div class="card">
+  <button class="btn btn-primary" id="btnGet" onclick="getPosition()">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+    Získať polohu
+  </button>
+
+  <div id="result" style="display:none;">
+    <div class="divider"></div>
+    <div class="coords-display">
+      <div class="coords-label">Latitude</div>
+      <div class="coords-value" id="lat">—</div>
+    </div>
+    <div class="coords-display">
+      <div class="coords-label">Longitude</div>
+      <div class="coords-value" id="lng">—</div>
+    </div>
+    <div class="coords-accuracy" id="accuracy"></div>
+  </div>
+</div>
+
+<div class="actions" id="actions" style="display:none;">
+  <div class="actions-row">
+    <button class="btn btn-secondary" onclick="copyCoords()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      Kopírovať
+    </button>
+    <button class="btn btn-secondary" onclick="sendEmail()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 4l-10 7L2 4"/></svg>
+      E-mail
+    </button>
+  </div>
+  <button class="btn btn-secondary" onclick="sendToApi()">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14m-7-7l7 7 7-7"/></svg>
+    Odoslať na API
+  </button>
+</div>
+
+<div class="card" style="margin-top: 12px;">
+  <div class="config-toggle" onclick="toggleConfig()">⚙️ Nastavenia API <span id="configArrow">▼</span></div>
+  <div class="config-panel" id="configPanel">
+    <div style="padding-top: 12px;">
+      <div class="input-group">
+        <label>API URL</label>
+        <input type="url" id="apiUrl" placeholder="https://example.com/api/location" />
+      </div>
+      <div class="input-group">
+        <label>HTTP Metóda</label>
+        <select id="apiMethod">
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>E-mail príjemcu</label>
+        <input type="email" id="emailTo" placeholder="meno@domena.sk" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="statusArea"></div>
+
+<script>
+  let currentLat = null;
+  let currentLng = null;
+  let currentAcc = null;
+
+  function getPosition() {
+    const btn = document.getElementById('btnGet');
+    btn.innerHTML = '<span class="spinner"></span> Získavam…';
+    btn.disabled = true;
+    clearStatus();
+
+    if (!navigator.geolocation) {
+      showStatus('Geolokácia nie je podporovaná v tomto prehliadači.', 'err');
+      resetBtn();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        currentLat = pos.coords.latitude;
+        currentLng = pos.coords.longitude;
+        currentAcc = pos.coords.accuracy;
+
+        document.getElementById('lat').textContent = currentLat.toFixed(6);
+        document.getElementById('lng').textContent = currentLng.toFixed(6);
+        document.getElementById('accuracy').textContent = `Presnosť: ±${Math.round(currentAcc)} m`;
+        document.getElementById('result').style.display = 'block';
+        document.getElementById('actions').style.display = 'flex';
+
+        showStatus('Poloha úspešne získaná', 'ok');
+        resetBtn();
+      },
+      (err) => {
+        const msgs = {
+          1: 'Prístup k polohe bol zamietnutý. Povoľte GPS v nastaveniach.',
+          2: 'Polohu sa nepodarilo zistiť.',
+          3: 'Časový limit vypršal. Skúste znova.'
+        };
+        showStatus(msgs[err.code] || 'Neznáma chyba.', 'err');
+        resetBtn();
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  }
+
+  function resetBtn() {
+    const btn = document.getElementById('btnGet');
+    btn.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg> Získať polohu`;
+    btn.disabled = false;
+  }
+
+  async function copyCoords() {
+    if (!currentLat) return;
+    const text = `${currentLat.toFixed(6)}, ${currentLng.toFixed(6)}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      showStatus('Súradnice skopírované do schránky', 'ok');
+    } catch {
+      // Fallback
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showStatus('Súradnice skopírované', 'ok');
+    }
+  }
+
+  function sendEmail() {
+    if (!currentLat) return;
+    const to = document.getElementById('emailTo').value || '';
+    const subject = encodeURIComponent('GPS Poloha');
+    const body = encodeURIComponent(
+      `GPS Súradnice:\nLatitude: ${currentLat.toFixed(6)}\nLongitude: ${currentLng.toFixed(6)}\nPresnosť: ±${Math.round(currentAcc)} m\n\nGoogle Maps: https://maps.google.com/?q=${currentLat.toFixed(6)},${currentLng.toFixed(6)}\n\nČas: ${new Date().toLocaleString('sk-SK')}`
+    );
+    window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+    showStatus('Otváram e-mailového klienta…', 'info');
+  }
+
+  async function sendToApi() {
+    if (!currentLat) return;
+    const url = document.getElementById('apiUrl').value;
+    if (!url) {
+      showStatus('Najprv zadajte API URL v nastaveniach.', 'err');
+      return;
+    }
+
+    const method = document.getElementById('apiMethod').value;
+    const payload = {
+      latitude: currentLat,
+      longitude: currentLng,
+      accuracy: currentAcc,
+      timestamp: new Date().toISOString()
+    };
+
+    showStatus('Odosielam na API…', 'info');
+
+    try {
+      const res = await fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        showStatus(`Odoslané (${res.status})`, 'ok');
+      } else {
+        showStatus(`Chyba servera: ${res.status} ${res.statusText}`, 'err');
+      }
+    } catch (e) {
+      showStatus(`Chyba pripojenia: ${e.message}`, 'err');
+    }
+  }
+
+  function toggleConfig() {
+    const panel = document.getElementById('configPanel');
+    const arrow = document.getElementById('configArrow');
+    panel.classList.toggle('open');
+    arrow.textContent = panel.classList.contains('open') ? '▲' : '▼';
+  }
+
+  function showStatus(msg, type) {
+    document.getElementById('statusArea').innerHTML = `<div class="status ${type}">${msg}</div>`;
+    if (type === 'ok') {
+      setTimeout(() => clearStatus(), 3000);
+    }
+  }
+
+  function clearStatus() {
+    document.getElementById('statusArea').innerHTML = '';
+  }
+</script>
+
+</body>
+</html>
